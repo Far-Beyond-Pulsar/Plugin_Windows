@@ -1,0 +1,14 @@
+# The `pulsar.platform_windows` plugin's descriptor. A project enables or
+# disables it in its Pulsar.toml (`[plugins]`); disabled, Windows builds are
+# not checked. Its root crate carries this file (`pulsar_plugins::installed!`).
+id = "pulsar.platform_windows"
+name = "Windows"
+description = "Windows as a build target: compiler and SDK checks, self-contained game folders, code signing"
+enabled_by_default = true
+requires = []
+
+# The plugin's root crate (the package in this directory): the one place it
+# registers everything it contributes. Build tooling only: a game never links
+# it.
+root = "platform_windows_plugin"
+editor_only = true
