@@ -6,13 +6,13 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use pulsar_platforms::{Requirement, TargetContext, TargetPlatform, rust_target, tool};
+use pulsar_platforms::{Requirement, TargetContext, TargetPlatform, std_target, tool};
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
 const VS_REMEDY: &str = "In the Visual Studio Installer, add \"Desktop development with C++\"";
 
 pub(crate) fn requirements(context: &TargetContext<'_>) -> Vec<Requirement> {
-    let mut found = vec![rust_target(context.platform, context.project_root)];
+    let mut found = vec![std_target(context.platform, context.project_root)];
     match context.platform {
         TargetPlatform::WindowsX86_64Gnu => found.push(mingw("x86_64-w64-mingw32-gcc")),
         TargetPlatform::WindowsI686Gnu => found.push(mingw("i686-w64-mingw32-gcc")),
