@@ -8,6 +8,7 @@ use std::time::Duration;
 use pulsar_platforms::{PackageRequest, TargetPlatform, folder, tool};
 
 use crate::NAMING;
+use crate::resources::{self, VersionInfo};
 use crate::settings::WindowsSettings;
 use crate::toolchain;
 
@@ -31,6 +32,8 @@ pub(crate) async fn package(request: PackageRequest) -> Result<PathBuf, String> 
     folder::fresh(&folder)?;
     let name = format!("{}{}", request.game.name, NAMING.program_suffix);
     let program = folder::assemble(&request, &found, &name, &folder, &folder)?;
+    // Before signing: a signature covers the resources.
+    identify(&request, &settings, &program, &name)?;
     if !settings.certificate.is_empty() {
         let ours = found
             .libraries
@@ -46,6 +49,31 @@ pub(crate) async fn package(request: PackageRequest) -> Result<PathBuf, String> 
         sign(&request.project_root, &settings, &files).await?;
     }
     Ok(program)
+}
+
+/// Give the packaged `program` its version resource and the project's icon.
+fn identify(
+    request: &PackageRequest,
+    settings: &WindowsSettings,
+    program: &Path,
+    file_name: &str,
+) -> Result<(), String> {
+    let icon = if settings.icon.is_empty() {
+        None
+    } else {
+        let path = request.project_root.join(&settings.icon);
+        let bytes = engine_fs::virtual_fs::read_file(&path)
+            .map_err(|error| format!("the game's icon {}: {error}", path.display()))?;
+        Some(bytes)
+    };
+    let info = VersionInfo {
+        name: &request.game.name,
+        version: &request.game.version,
+        file_name,
+    };
+    let made = resources::resources(&info, icon.as_deref())
+        .map_err(|error| format!("the game's icon {}: {error}", settings.icon))?;
+    resources::embed(program, &made)
 }
 
 /// The runtime's folder name for `platform`, when its programs use it.

@@ -15,11 +15,14 @@ crate-type = ["cdylib", "rlib"]
 dll = ["dep:plugin_editor_api", "plugin_editor_api/editor", "plugin_editor_api/shared-dylibs"]
 
 [dependencies]
+rust-i18n = { workspace = true }
 pulsar_plugins = { workspace = true }
 # The platform contract this implements.
 pulsar_platforms = { workspace = true }
 plugin_editor_api = { workspace = true, optional = true }
 smol = { workspace = true }
+# The project's icon file, and the packaged program.
+engine_fs = { workspace = true }
 # The project settings of Windows games.
 engine_state = { workspace = true }
 pulsar_settings = { workspace = true }
