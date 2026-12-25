@@ -8,6 +8,7 @@ use engine_state::settings::{
 const NAMESPACE: &str = "project";
 const OWNER: &str = "windows";
 const CONSOLE: &str = "console";
+const ICON: &str = "icon";
 const IN_DEBUG: &str = "debug";
 const ALWAYS: &str = "always";
 const CERTIFICATE: &str = "signing_certificate";
@@ -18,6 +19,9 @@ const DEFAULT_TIMESTAMP: &str = "http://timestamp.digicert.com";
 pub(crate) struct WindowsSettings {
     /// A release build opens a console window too.
     pub console_in_release: bool,
+    /// The `.ico` file of the packaged program, from the project's folder;
+    /// empty: it has no icon.
+    pub icon: String,
     /// The SHA-1 thumbprint of a certificate in the user's store; empty: the
     /// package is not signed.
     pub certificate: String,
@@ -28,6 +32,7 @@ impl Default for WindowsSettings {
     fn default() -> Self {
         Self {
             console_in_release: false,
+            icon: String::new(),
             certificate: String::new(),
             timestamp_server: DEFAULT_TIMESTAMP.to_owned(),
         }
@@ -49,6 +54,7 @@ impl WindowsSettings {
         let defaults = Self::default();
         Self {
             console_in_release: text(CONSOLE).is_some_and(|value| value == ALWAYS),
+            icon: text(ICON).unwrap_or_default(),
             // Certificate viewers show a thumbprint in groups.
             certificate: text(CERTIFICATE)
                 .unwrap_or_default()
@@ -73,44 +79,60 @@ pub(crate) fn register(config: &'static ConfigManager) {
             multiline: false,
         })
     };
-    let schema = NamespaceSchema::new("Windows", "How the game is packaged for Windows")
-        .setting(
-            CONSOLE,
-            SchemaEntry::new(
-                "When the game opens a console window beside its own. The editor shows the \
-                 game's log either way",
-                IN_DEBUG,
-            )
-            .label("Console Window")
-            .page("App")
-            .field_type(FieldType::Dropdown {
-                options: vec![
-                    DropdownOption::new("Debug builds only", IN_DEBUG),
-                    DropdownOption::new("Always", ALWAYS),
-                ],
-            })
-            .validator(Validator::StringOneOf(vec![IN_DEBUG.into(), ALWAYS.into()])),
+    let schema = NamespaceSchema::new(
+        "Windows",
+        "How the game is packaged for Windows",
+    )
+    .setting(
+        CONSOLE,
+        SchemaEntry::new(
+            "When the game opens a console window beside its own. The editor shows the game's log either way",
+            IN_DEBUG,
         )
-        .setting(
-            CERTIFICATE,
-            text(
-                "The thumbprint of the code signing certificate, from your Windows certificate \
-                 store, that signs the packaged game. Empty: not signed",
-                "Certificate Thumbprint",
-                "",
-                "40 hexadecimal digits",
-            ),
+        .label("Console Window")
+        .page("App")
+        .field_type(FieldType::Dropdown {
+            options: vec![
+                DropdownOption::new(
+                    "Debug builds only",
+                    IN_DEBUG,
+                ),
+                DropdownOption::new("Always", ALWAYS),
+            ],
+        })
+        .validator(Validator::StringOneOf(vec![IN_DEBUG.into(), ALWAYS.into()])),
+    )
+    .setting(
+        ICON,
+        SchemaEntry::new(
+            "The .ico file Explorer and the taskbar show for the packaged game, relative to the project's folder. Empty: no icon",
+            String::new(),
         )
-        .setting(
-            TIMESTAMP,
-            text(
-                "The timestamp server asked while signing, so the signature outlives the \
-                 certificate. Empty: no timestamp",
-                "Timestamp Server",
-                DEFAULT_TIMESTAMP,
-                DEFAULT_TIMESTAMP,
-            ),
-        );
+        .label("Icon")
+        .page("App")
+        .field_type(FieldType::TextInput {
+            placeholder: Some("assets/icon.ico".to_owned()),
+            multiline: false,
+        }),
+    )
+    .setting(
+        CERTIFICATE,
+        text(
+            "The thumbprint of the code signing certificate, from your Windows certificate store, that signs the packaged game. Empty: not signed",
+            "Certificate Thumbprint",
+            "",
+            "40 hexadecimal digits",
+        ),
+    )
+    .setting(
+        TIMESTAMP,
+        text(
+            "The timestamp server asked while signing, so the signature outlives the certificate. Empty: no timestamp",
+            "Timestamp Server",
+            DEFAULT_TIMESTAMP,
+            DEFAULT_TIMESTAMP,
+        ),
+    );
     let _ = config.register(NAMESPACE, OWNER, schema);
 }
 
