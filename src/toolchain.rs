@@ -6,17 +6,37 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use pulsar_platforms::{Requirement, TargetContext, TargetPlatform, std_target, tool};
+use pulsar_platforms::{
+    Install, Requirement, TargetContext, TargetPlatform, downloaded_program, std_target, tool,
+};
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
 const VS_REMEDY: &str = "In the Visual Studio Installer, add \"Desktop development with C++\"";
+/// Microsoft's installer of the current Build Tools. It is replaced as they
+/// are updated, so no digest is pinned: HTTPS from Microsoft's host is what it
+/// is trusted by.
+const BUILD_TOOLS: &str = "https://aka.ms/vs/17/release/vs_BuildTools.exe";
+/// About what the installer itself is: the download whose progress is shown.
+const BUILD_TOOLS_SIZE: u64 = 4_500_000;
+/// Gigabytes are downloaded and installed.
+const INSTALL_LIMIT: Duration = Duration::from_secs(2 * 3600);
+/// What the installer exits with when it worked but Windows must restart.
+const RESTART_REQUIRED: i32 = 3010;
 
 pub(crate) fn requirements(context: &TargetContext<'_>) -> Vec<Requirement> {
     let mut found = vec![std_target(context.platform, context.project_root)];
     match context.platform {
         TargetPlatform::WindowsX86_64Gnu => found.push(mingw("x86_64-w64-mingw32-gcc")),
         TargetPlatform::WindowsI686Gnu => found.push(mingw("i686-w64-mingw32-gcc")),
-        _ if cfg!(windows) => found.extend([visual_studio(context.platform), windows_sdk()]),
+        _ if cfg!(windows) => found.extend([visual_studio(context.platform), windows_sdk()].map(
+            |requirement| {
+                if requirement.is_missing() {
+                    requirement.with_install(build_tools(context.platform))
+                } else {
+                    requirement
+                }
+            },
+        )),
         _ => found.push(Requirement::missing(
             "Windows",
             "MSVC targets are built with Microsoft's tools, which run on Windows",
@@ -24,6 +44,52 @@ pub(crate) fn requirements(context: &TargetContext<'_>) -> Vec<Requirement> {
         )),
     }
     found
+}
+
+/// The C++ Build Tools and the Windows SDK, without the Visual Studio IDE.
+fn build_tools(platform: TargetPlatform) -> Install {
+    let arm64 = platform == TargetPlatform::WindowsAarch64Msvc;
+    Install::new(
+        "Visual Studio Build Tools, C++ workload (a few GB; Windows asks for permission)",
+        BUILD_TOOLS,
+        BUILD_TOOLS_SIZE,
+        "Microsoft Software License Terms",
+        move |received| install_build_tools(arm64, received),
+    )
+}
+
+fn install_build_tools(arm64: bool, received: &mut dyn FnMut(u64)) -> Result<(), String> {
+    let installer = downloaded_program(BUILD_TOOLS, received, |bytes| {
+        // A Windows program, not an error page.
+        bytes
+            .starts_with(b"MZ")
+            .then_some(())
+            .ok_or_else(|| "it is not a program".to_owned())
+    })?;
+    let mut args = vec![
+        "--passive",
+        "--wait",
+        "--norestart",
+        "--add",
+        "Microsoft.VisualStudio.Workload.VCTools",
+        "--includeRecommended",
+    ];
+    if arm64 {
+        args.extend(["--add", "Microsoft.VisualStudio.Component.VC.Tools.ARM64"]);
+    }
+    let mut command = tool::command(&installer, &args);
+    let status = smol::block_on(smol::future::or(
+        async { command.status().await.map_err(|error| error.to_string()) },
+        async {
+            smol::Timer::after(INSTALL_LIMIT).await;
+            Err("the Visual Studio installer did not finish".to_owned())
+        },
+    ));
+    let _ = std::fs::remove_file(&installer);
+    match status? {
+        status if status.success() || status.code() == Some(RESTART_REQUIRED) => Ok(()),
+        status => Err(format!("the Visual Studio installer ended with {status}")),
+    }
 }
 
 fn mingw(compiler: &str) -> Requirement {
