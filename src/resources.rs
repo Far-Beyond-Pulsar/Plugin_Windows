@@ -22,7 +22,7 @@ pub(crate) struct VersionInfo<'a> {
 
 /// One resource: its type, its id and its bytes.
 // Read by the Windows resource update only.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(windows), expect(dead_code))]
 pub(crate) struct Resource {
     pub kind: u16,
     pub id: u16,
@@ -96,7 +96,7 @@ fn utf16z(text: &str) -> Vec<u8> {
 }
 
 fn align(bytes: &mut Vec<u8>) {
-    while bytes.len() % 4 != 0 {
+    while !bytes.len().is_multiple_of(4) {
         bytes.push(0);
     }
 }
