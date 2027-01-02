@@ -5,8 +5,9 @@ Build your Pulsar game for Windows. The plugin checks the compiler and SDK, make
 ## Getting started
 
 1. Open your project in the Pulsar editor.
-2. Use **Build & Run** to make and start the game.
-3. To change the console window or icon, open Project Settings, **Windows**.
+2. Open the arrow beside the build button, choose **Edit Configurations...** and select the Windows platform.
+3. Build and run.
+4. To change the console window or icon, open Project Settings, **Windows**.
 
 ## What you need
 
