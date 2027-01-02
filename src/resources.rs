@@ -22,7 +22,7 @@ pub(crate) struct VersionInfo<'a> {
 
 /// One resource: its type, its id and its bytes.
 // Read by the Windows resource update only.
-#[cfg_attr(not(windows), expect(dead_code))]
+#[cfg_attr(not(any(windows, test)), expect(dead_code))]
 pub(crate) struct Resource {
     pub kind: u16,
     pub id: u16,
